@@ -137,3 +137,33 @@ What that actually buys, to be verified rather than assumed:
   automation, activation-failure GTK fallback unexercised.
 - **Later**: recursive search, parent_window transient parenting,
   packaging, upstream offer to Ryofiles/Ryoku.
+
+## Phase 3 — packaging + upstream offer (prepared, not published)
+
+Done 2026-12-28, after Balraj's real upload test through the floating
+picker passed. Nothing published: no GitHub repo, no AUR, no upstream post.
+
+- `packaging/PKGBUILD` (+ `ryopick.install`, `.SRCINFO`): `ryopick 0.1.0`,
+  arch `any`, depends quickshell/python/python-gobject/xdg-desktop-portal,
+  optdepends GTK portal fallback + Umbriel. System layout
+  `/usr/share/ryopick/{backend,picker,tools}`, `/usr/bin/ryopick-portal`,
+  `ryopick-switch` symlink, portal file, D-Bus service, systemd user unit,
+  desktop entry, docs in `/usr/share/doc/ryopick`. Install scriptlet only
+  prints routing instructions — packaging never switches the picker.
+- `data/` holds the system-layout registration files; `install.sh` still
+  generates user-local equivalents. Backend finds the picker relative to
+  itself (`../picker`), with `RYOPICK_PICKER_DIR` override, so both layouts
+  run the same code.
+- Name check: no `ryopick` in pacman sync repos or AUR search (2026-12-28).
+- Licence: no precedent in Ryonotes/Ryopages (no LICENSE files found).
+  MIT proposed, **not** added — Balraj's decision; PKGBUILD says
+  `license=('unknown')` with a TODO until then. AUR/repo publication is
+  blocked on this.
+- README rewritten for public (why/features/install/limitations/roadmap),
+  screenshots committed under `docs/screenshots/`.
+- Upstream drafts in `docs/upstream/`: Ryofiles issue (picker-mode offer)
+  and Ryostore `ryoku-other-ryopick` submission notes (route checked
+  read-only on ryoku.dev/develop + Ryoku-dev/ryostore). Both carry
+  pre-post checklists; neither is posted.
+- Next steps needing Balraj's go-ahead: licence pick, GitHub repo + push,
+  post Ryofiles issue, AUR submission, Ryostore submission.

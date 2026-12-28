@@ -1,44 +1,110 @@
 # RyoPick 🗂️
 
-A Ryoku-style file picker for `xdg-desktop-portal`: upload/save dialogs that
-look like Ryofiles instead of GNOME. Quickshell QML picker + a small
-Python/Gio D-Bus backend implementing
-`org.freedesktop.impl.portal.FileChooser`.
+A Ryoku-style file picker for `xdg-desktop-portal` — upload and save dialogs
+that look like Ryofiles instead of GNOME.
 
-**Status: Phase 2** — Phase 1 real selection (navigate places/folders,
-open single/multi, directory select, save-with-name + overwrite confirm,
-keyboard nav, search filter, portal filters, choices) plus: picker floats
-centred + focused via an Umbriel window rule
-([umbriel-window-rule.toml](umbriel-window-rule.toml)), Recent place
-(Ctrl+R, from `recently-used.xbel`), sort by name/date/size (chip or
-Ctrl+S, dirs first, remembered), image thumbnails in rows, last folder
-remembered when the app gives no starting point, overwrite check sees
-hidden files. Routing on (`ryopick;gtk`); escape hatch is
-`tools/switch.sh off`. See [DESIGN.md](DESIGN.md).
+![RyoPick picker](docs/screenshots/ryopick.png)
 
-Keys: arrows move, Enter opens/confirms, Esc cancels, Backspace up,
-Alt+Left back, Ctrl+H hidden files, Ctrl+R recents, Ctrl+S sort,
-Ctrl+A select all (multi), Space toggles (multi), `/` or typing filters
-the folder.
+## Why
 
-## Layout
+On Ryoku, upload dialogs popped a Nautilus-looking window even with Nautilus
+uninstalled. That window is the GTK portal backend
+(`xdg-desktop-portal-gtk`): apps ask the **xdg-desktop-portal FileChooser**
+service, not your file manager, and the config routed it to `gtk`. Ryofiles
+has no portal/picker mode, and no Ryoku app shipped a file-chooser portal —
+so RyoPick is one: a small Python/Gio D-Bus backend implementing
+`org.freedesktop.impl.portal.FileChooser`, with a Quickshell QML picker in
+Ryofiles' updated look (near-black chamfered panels, lavender accent, slim
+icon rail, bottom search pill), palette read live from matugen.
 
-- `backend/ryopick_portal.py` — D-Bus backend (`org.freedesktop.impl.portal.desktop.ryopick`)
-- `picker/shell.qml` — Quickshell picker window (matugen palette, Ryofiles look)
-- `install.sh` / `uninstall.sh` — user-local install, no sudo, routing untouched
-- `tools/switch.sh on|off` — route FileChooser to `ryopick;gtk` or back to `gtk`
-- `tools/test_request.py frontend|backend|save` — fire a test request, print response
-- `tools/drive_test.py` / `tools/test_matrix.sh` — keyboard-driven test matrix (wtype)
+![Multi-select](docs/screenshots/ryopick-multi.png)
 
-## Try it
+## Features
+
+- Open single / multiple files, directory select, SaveFile and SaveFiles
+  with name field and overwrite confirmation (sees hidden files too)
+- Portal options honoured: `multiple`, `directory`, `filters` /
+  `current_filter` (non-matching files dimmed, filter chip cycles),
+  `current_folder` / `current_file` / `current_name`, `choices`,
+  `accept_label`
+- Places sidebar (Recent, Home, Downloads, Documents, Pictures, Projects),
+  Recent from `recently-used.xbel` (Ctrl+R)
+- Sort by name / date / size (chip or Ctrl+S, dirs first, remembered),
+  image thumbnails, last-folder memory
+- Keyboard-first: arrows, Enter, Esc, Backspace up, Alt+Left back,
+  Ctrl+H hidden files, Ctrl+A / Space multi-select, `/` or typing filters
+  the current folder
+- Floats centred and focused on Umbriel via a window rule
+  ([umbriel-window-rule.toml](umbriel-window-rule.toml))
+- Strict `file://` URI encoding, FIFO request queue, `Request.Close`
+  handling, never-hang guard — the backend always replies
+
+## Install
+
+### User-local (no sudo)
 
 ```sh
-./install.sh
-python3 tools/test_request.py backend    # direct backend call; Esc cancels
-tools/switch.sh on                       # route real dialogs to RyoPick
-python3 tools/test_request.py frontend   # via xdg-desktop-portal frontend
-tools/switch.sh off                      # back to GTK (escape hatch)
+git clone <this repo> && cd ryopick
+./install.sh            # installs backend, portal file, user unit
+tools/switch.sh on      # route FileChooser to ryopick;gtk
 ```
 
-Logs: `~/.local/state/ryopick/portal.log` and
-`journalctl --user -u ryopick-portal`.
+Install does not change routing; `switch.sh on` does, keeping GTK as the
+listed fallback. **Escape hatch:** `tools/switch.sh off` puts routing back
+to GTK instantly. `./uninstall.sh` removes the user-local install and
+restores GTK routing.
+
+### Arch package
+
+`packaging/PKGBUILD` builds a system package (`/usr/share/ryopick`,
+`/usr/bin/ryopick-portal`, `ryopick-switch` helper). Prepared but not yet
+published to the AUR. After installing the package, run `ryopick-switch on`.
+
+### Float-centred on Umbriel
+
+Append [umbriel-window-rule.toml](umbriel-window-rule.toml) to
+`~/.config/umbriel/user.toml` (back it up first), then
+`umbriel config validate`. Without it the picker still works, it just tiles
+like a normal window.
+
+## How it works
+
+```
+app ── org.freedesktop.portal.FileChooser (xdg-desktop-portal frontend)
+        │  portals.conf: FileChooser=ryopick;gtk
+        ▼
+backend/ryopick_portal.py   Python + Gio session-bus service
+        │  JSON request/result files in $XDG_RUNTIME_DIR
+        ▼
+picker/shell.qml            Quickshell FloatingWindow
+```
+
+Backend and picker resolve each other relative to their own location
+(`RYOPICK_PICKER_DIR` overrides), so the same tree works user-local and
+packaged. Details in [DESIGN.md](DESIGN.md). Logs:
+`~/.local/state/ryopick/portal.log`, `journalctl --user -u ryopick-portal`.
+
+## Honest limitations
+
+- `parent_window` / `modal` are received and logged, not enforced — the
+  picker is a normal floating window, not transient-for the parent.
+- GTK fallback covers routing preference; if the RyoPick backend answers a
+  request at all, GTK does not rescue that request. Activation-failure
+  fallthrough is untested.
+- Mouse paths work but the automated matrix is keyboard-driven
+  (19 cases, backend + frontend: `tools/test_matrix.sh`).
+- Thumbnail performance in huge image folders is unmeasured.
+- Palette assumes Ryoku's matugen `~/.cache/ryoku/colors.json`; elsewhere
+  it falls back to built-in colours.
+
+## Roadmap
+
+- Public repo + licence decision, AUR submission
+- Offer upstream: picker mode for Ryofiles / Ryostore `ryoku-other-*`
+  submission (drafts in [docs/upstream/](docs/upstream/))
+- Modal/transient parenting if Umbriel cooperates
+
+## Licence
+
+Not yet decided by the author (MIT proposed) — until a LICENSE file lands,
+all rights reserved. Don't redistribute yet.
