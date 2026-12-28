@@ -1,4 +1,5 @@
-// RyoPick picker (Phase 1: real selection).
+// RyoPick picker (Phase 2: float centered + polish — recents, sort,
+// thumbnails, last-folder memory via the backend state file).
 // Launched by backend/ryopick_portal.py with RYOPICK_REQUEST / RYOPICK_RESULT
 // pointing at JSON files. Look follows Ryofiles' updated design: near-black
 // chamfered panels, lavender (matugen primary) accent, slim icon rail,
@@ -27,6 +28,8 @@ ShellRoot {
     property var visibleEntries: []
     property bool showHidden: false
     property string searchText: ""
+    property string sortMode: "name"      // name | date | size (dirs first)
+    readonly property bool recentsMode: currentFolder === "recent://"
 
     // selection
     property var selected: ({})          // path -> true
@@ -112,6 +115,11 @@ ShellRoot {
         if (d.getFullYear() !== now.getFullYear()) s += " " + d.getFullYear();
         return s;
     }
+    function isImage(entry) {
+        if (entry.is_dir || entry.size > 20 * 1024 * 1024) return false;
+        const ext = (entry.name.split(".").pop() || "").toLowerCase();
+        return ["png","jpg","jpeg","gif","webp","bmp","avif"].indexOf(ext) >= 0;
+    }
     function glyphFor(entry) {
         if (entry.is_dir) return "▸";
         const ext = (entry.name.split(".").pop() || "").toLowerCase();
@@ -170,7 +178,8 @@ ShellRoot {
     // ---- listing ----------------------------------------------------------
     FolderListModel {
         id: folderModel
-        folder: root.folderUrl(root.currentFolder)
+        // Recents is a virtual folder; keep the model parked on home then
+        folder: root.folderUrl(root.recentsMode ? root.home : root.currentFolder)
         showDirs: true
         showFiles: true
         showHidden: root.showHidden
@@ -178,6 +187,27 @@ ShellRoot {
         sortField: FolderListModel.Name
         onCountChanged: rebuildTimer.restart()
         onStatusChanged: rebuildTimer.restart()
+    }
+    // Hidden-inclusive listing of the same folder, only for overwrite
+    // clash checks (a hidden existing file must still prompt Replace)
+    FolderListModel {
+        id: clashModel
+        folder: root.folderUrl(root.recentsMode ? root.home : root.currentFolder)
+        showDirs: true
+        showFiles: true
+        showHidden: true
+        showDotAndDotDot: false
+        onCountChanged: root.rebuildClash()
+        onStatusChanged: root.rebuildClash()
+    }
+    property var clashNames: ({})        // name -> is_dir, hidden included
+    function rebuildClash() {
+        const out = {};
+        for (let i = 0; i < clashModel.count; i++) {
+            const name = clashModel.get(i, "fileName");
+            if (name) out[name] = clashModel.get(i, "fileIsDir");
+        }
+        clashNames = out;
     }
     Timer {
         id: focusSaveTimer
@@ -190,24 +220,49 @@ ShellRoot {
         onTriggered: root.rebuildEntries()
     }
 
-    function rebuildEntries() {
-        const out = [];
-        const n = Math.min(folderModel.count, 2000);
-        for (let i = 0; i < n; i++) {
-            const name = folderModel.get(i, "fileName");
-            if (!name) continue;
-            const modified = folderModel.get(i, "fileModified");
-            out.push({
-                name: name,
-                path: folderModel.get(i, "filePath"),
-                is_dir: folderModel.get(i, "fileIsDir"),
-                size: folderModel.get(i, "fileSize"),
-                mtime: modified ? modified.getTime() : 0
-            });
+    function sortEntries(list) {
+        const byName = (a, b) =>
+            a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+        list.sort((a, b) => {
+            if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
+            if (sortMode === "date") return (b.mtime - a.mtime) || byName(a, b);
+            if (sortMode === "size") return (b.size - a.size) || byName(a, b);
+            return byName(a, b);
+        });
+        return list;
+    }
+    function cycleSort() {
+        sortMode = sortMode === "name" ? "date"
+            : sortMode === "date" ? "size" : "name";
+        if (!recentsMode) {   // recents keep newest-first order
+            allEntries = sortEntries(allEntries.slice());
+            applySearch();
         }
-        out.sort((a, b) => (a.is_dir !== b.is_dir)
-            ? (a.is_dir ? -1 : 1)
-            : a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    }
+
+    function rebuildEntries() {
+        let out = [];
+        if (recentsMode) {
+            out = (request.recents || []).map(e => ({
+                name: e.name, path: e.path, is_dir: false,
+                size: e.size, mtime: e.mtime * 1000
+            }));
+        } else {
+            const n = Math.min(folderModel.count, 2000);
+            for (let i = 0; i < n; i++) {
+                const name = folderModel.get(i, "fileName");
+                if (!name) continue;
+                const modified = folderModel.get(i, "fileModified");
+                out.push({
+                    name: name,
+                    path: folderModel.get(i, "filePath"),
+                    is_dir: folderModel.get(i, "fileIsDir"),
+                    size: folderModel.get(i, "fileSize"),
+                    mtime: modified ? modified.getTime() : 0
+                });
+            }
+            sortEntries(out);
+        }
         allEntries = out;
         applySearch();
         // first load: preselect current_file if the app gave one
@@ -243,6 +298,7 @@ ShellRoot {
         searchText = "";
         searchInput.text = "";
         notice = "";
+        rebuildTimer.restart();   // virtual Recents folder emits no model change
     }
     function goBack() {
         if (history.length === 0) return;
@@ -251,7 +307,10 @@ ShellRoot {
         history = h;
         navigate(prev, false);
     }
-    function goUp() { navigate(parentOf(currentFolder)); }
+    function goUp() { navigate(recentsMode ? home : parentOf(currentFolder)); }
+    function goRecents() {
+        if ((request.recents || []).length > 0) navigate("recent://");
+    }
 
     // ---- selection --------------------------------------------------------
     function clearSelection() { selected = ({}); selectedCount = 0; }
@@ -314,13 +373,17 @@ ShellRoot {
         if (done) return;
         done = true;
         const payload = { response: response, uris: uris || [],
-                          choices: choicesResult() };
+                          choices: choicesResult(),
+                          folder: currentFolder, sort: sortMode };
         if (activeFilter) payload.current_filter = activeFilter;
         resultFile.setText(JSON.stringify(payload));
         resultFile.waitForJob();
         Qt.quit();
     }
     function existingEntry(name) {
+        // clashNames includes hidden files; allEntries may not
+        if (clashNames[name] !== undefined)
+            return { name: name, is_dir: clashNames[name] };
         return allEntries.find(e => e.name === name) || null;
     }
     function confirm() {
@@ -385,6 +448,8 @@ ShellRoot {
             try {
                 root.request = JSON.parse(text());
                 root.places = root.request.places || [];
+                if (["name", "date", "size"].indexOf(root.request.sort) >= 0)
+                    root.sortMode = root.request.sort;
                 root.currentFolder = root.request.folder || root.home;
                 root.saveName = root.request.current_name
                     || (root.isSave && root.request.current_file
@@ -509,6 +574,10 @@ ShellRoot {
                 if (event.key === Qt.Key_Escape) { root.finish(1); event.accepted = true; }
                 else if (ctrl && event.key === Qt.Key_H) {
                     root.showHidden = !root.showHidden; rebuildTimer.restart(); event.accepted = true;
+                } else if (ctrl && event.key === Qt.Key_R) {
+                    root.goRecents(); event.accepted = true;
+                } else if (ctrl && event.key === Qt.Key_S) {
+                    root.cycleSort(); event.accepted = true;
                 } else if (ctrl && event.key === Qt.Key_A && root.multiple) {
                     root.clearSelection();
                     root.visibleEntries.forEach(e => { if (root.selectable(e)) root.setSelected(e.path, true); });
@@ -637,6 +706,15 @@ ShellRoot {
                         color: root.inkFaint
                         font.pixelSize: 10
                     }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: (root.request.recents || []).length > 0
+                            ? "Ctrl+R recent · Ctrl+S sort"
+                            : "Ctrl+S sort"
+                        color: root.inkFaint
+                        font.pixelSize: 10
+                    }
                     // choices (boolean toggle / option cycle)
                     Repeater {
                         model: root.request.choices || []
@@ -703,12 +781,36 @@ ShellRoot {
                     font.pixelSize: 17
                     font.bold: true
                 }
+                // sort chip (click / Ctrl+S cycles name -> date -> size)
+                Rectangle {
+                    id: sortChip
+                    anchors { right: parent.right; rightMargin: 16; top: parent.top; topMargin: 12 }
+                    width: sortLabel.implicitWidth + 24
+                    height: 28
+                    radius: 14
+                    color: sortMouse.containsMouse ? root.cardHigh : root.card
+                    border.color: root.outline
+                    Label {
+                        id: sortLabel
+                        anchors.centerIn: parent
+                        text: "⇅ " + (root.sortMode === "name" ? "Name"
+                            : root.sortMode === "date" ? "Date" : "Size")
+                        color: root.inkDim
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: sortMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: { root.cycleSort(); rootItem.forceActiveFocus(); }
+                    }
+                }
                 // filter chip (click cycles filters)
                 Rectangle {
                     id: filterChip
                     visible: root.activeFilter !== null
-                    anchors { right: parent.right; rightMargin: 16; top: parent.top; topMargin: 12 }
-                    width: filterLabel.implicitWidth + 24
+                    anchors { right: sortChip.left; rightMargin: 8; top: parent.top; topMargin: 12 }
+                    width: visible ? filterLabel.implicitWidth + 24 : 0
                     height: 28
                     radius: 14
                     color: root.card
@@ -754,7 +856,8 @@ ShellRoot {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 80
-                        text: root.currentFolder.replace(root.home, "~")
+                        text: root.recentsMode ? "Recent files"
+                            : root.currentFolder.replace(root.home, "~")
                         color: root.inkFaint
                         font.pixelSize: 11
                     }
@@ -849,28 +952,43 @@ ShellRoot {
                             color: root.accent
                         }
                         Rectangle {
-                            width: 30; height: 30; radius: 7
-                            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                            width: 34; height: 34; radius: 7
+                            anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
                             color: modelData.is_dir ? root.cardHigh : root.pane
+                            border.color: modelData.is_dir ? root.outline : "transparent"
+                            clip: true
                             Label {
                                 anchors.centerIn: parent
                                 text: root.glyphFor(modelData)
                                 color: modelData.is_dir ? root.accent : root.inkFaint
                                 font.pixelSize: modelData.is_dir ? 15 : 12
                             }
+                            Image {
+                                anchors.fill: parent
+                                visible: status === Image.Ready
+                                source: root.isImage(modelData)
+                                    ? root.pathToUri(modelData.path) : ""
+                                sourceSize: Qt.size(68, 68)
+                                asynchronous: true
+                                cache: true
+                                fillMode: Image.PreserveAspectCrop
+                            }
                         }
                         Label {
-                            anchors { left: parent.left; leftMargin: 54; right: metaLabel.left
+                            anchors { left: parent.left; leftMargin: 56; right: metaLabel.left
                                       rightMargin: 12; verticalCenter: parent.verticalCenter }
                             text: modelData.name
                             color: modelData.is_dir || parent.isSelected ? root.ink : root.inkDim
-                            font.bold: parent.isSelected
+                            font.bold: parent.isSelected || modelData.is_dir
                         }
                         Label {
                             id: metaLabel
                             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                            text: (modelData.is_dir ? "folder" : root.prettySize(modelData.size))
-                                + (modelData.mtime ? "  ·  " + root.prettyDate(modelData.mtime) : "")
+                            text: root.recentsMode
+                                ? root.parentOf(modelData.path).replace(root.home, "~")
+                                    + (modelData.mtime ? "  ·  " + root.prettyDate(modelData.mtime) : "")
+                                : (modelData.is_dir ? "folder ›" : root.prettySize(modelData.size))
+                                    + (modelData.mtime ? "  ·  " + root.prettyDate(modelData.mtime) : "")
                             color: root.inkFaint
                             font.pixelSize: 11
                         }

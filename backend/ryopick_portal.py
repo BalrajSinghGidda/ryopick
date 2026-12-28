@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RyoPick Phase 1: xdg-desktop-portal FileChooser backend.
+"""RyoPick Phase 2: xdg-desktop-portal FileChooser backend.
 
 Implements org.freedesktop.impl.portal.FileChooser (OpenFile/SaveFile/
 SaveFiles) on the session bus as org.freedesktop.impl.portal.desktop.ryopick.
@@ -16,7 +16,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 import gi
 
@@ -30,6 +32,9 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 PICKER_DIR = PROJECT_DIR / "picker"
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "ryopick"
 LOG_FILE = STATE_DIR / "portal.log"
+STATE_FILE = STATE_DIR / "state.json"
+RECENT_FILE = (Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+               / "recently-used.xbel")
 
 INTROSPECTION = """
 <node>
@@ -86,6 +91,61 @@ def log(msg):
             fh.write(line + "\n")
     except OSError:
         pass
+
+
+def load_state():
+    try:
+        state = json.loads(STATE_FILE.read_text())
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state):
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        STATE_FILE.write_text(json.dumps(state))
+    except OSError as exc:
+        log(f"save_state: {exc}")
+
+
+def recent_files(limit=50):
+    """Newest-first existing files from recently-used.xbel (GTK recents)."""
+    try:
+        root = ET.parse(RECENT_FILE).getroot()
+    except (OSError, ET.ParseError):
+        return []
+    newest = {}
+    for bm in root.iter("bookmark"):
+        href = bm.get("href") or ""
+        parsed = urlparse(href)
+        if parsed.scheme != "file":
+            continue
+        path = unquote(parsed.path)
+        if not path:
+            continue
+        stamp = bm.get("visited") or bm.get("modified") or bm.get("added") or ""
+        if stamp > newest.get(path, ""):
+            newest[path] = stamp
+    out = sorted(((stamp, path) for path, stamp in newest.items()), reverse=True)
+    entries = []
+    for _stamp, path in out:
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        if not Path(path).is_file():
+            continue
+        entries.append({
+            "name": Path(path).name,
+            "path": path,
+            "is_dir": False,
+            "size": st.st_size,
+            "mtime": int(st.st_mtime),
+        })
+        if len(entries) >= limit:
+            break
+    return entries
 
 
 def variant_to_python(v):
@@ -212,8 +272,20 @@ class Portal:
         folder = req.options.get("current_folder") or ""
         if not folder and current_file:
             folder = str(Path(current_file).parent)
+        state = load_state()
+        if not folder:
+            # app gave no starting point: reopen where Balraj last picked
+            last = state.get("last_folder") or ""
+            if last and Path(last).is_dir():
+                folder = last
         if not folder or not Path(folder).is_dir():
             folder = str(Path.home())
+        recents = []
+        places = [{"name": n, "path": str(Path(p).expanduser())} for n, p in PLACES]
+        if req.mode == "OpenFile" and not req.options.get("directory"):
+            recents = recent_files()
+            if recents:
+                places.insert(0, {"name": "Recent", "path": "recent://"})
         payload = {
             "mode": req.mode,
             "title": req.title,
@@ -230,7 +302,9 @@ class Portal:
             "filters": req.options.get("filters", []),
             "current_filter": req.options.get("current_filter"),
             "choices": req.options.get("choices", []),
-            "places": [{"name": n, "path": str(Path(p).expanduser())} for n, p in PLACES],
+            "places": places,
+            "recents": recents,
+            "sort": state.get("sort") or "name",
             "entries": list_folder(folder),
         }
         runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
@@ -275,6 +349,19 @@ class Portal:
                 if result.get("current_filter") is not None:
                     results["current_filter"] = GLib.Variant(
                         "(sa(us))", result["current_filter"])
+                state = load_state()
+                folder = result.get("folder") or ""
+                if not folder or folder == "recent://" or not Path(folder).is_dir():
+                    # e.g. picked from Recents: remember that file's folder
+                    first = (result.get("uris") or [""])[0]
+                    parsed = urlparse(first)
+                    if parsed.scheme == "file" and parsed.path:
+                        folder = str(Path(unquote(parsed.path)).parent)
+                if folder and Path(folder).is_dir():
+                    state["last_folder"] = folder
+                if result.get("sort") in ("name", "date", "size"):
+                    state["sort"] = result["sort"]
+                save_state(state)
             if req.proc and req.proc.poll() is None:
                 req.proc.terminate()
             self.finish(req, response, results)
