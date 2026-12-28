@@ -34,6 +34,20 @@ proc = subprocess.Popen(
     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
+def focus_picker():
+    """Floating picker + focus-follows-mouse: keys must not leak into
+    whatever Balraj clicked. Re-focus the picker before each input step."""
+    try:
+        out = subprocess.run(["umbriel", "focused-window"],
+                             capture_output=True, text=True, timeout=5).stdout
+        if "ryopick" not in out:
+            subprocess.run(["umbriel", "msg", "window-focus-switch-floating"],
+                           capture_output=True, timeout=5)
+            time.sleep(0.25)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def send_key(token):
     if "+" in token:
         mod, key = token.split("+", 1)
@@ -50,9 +64,11 @@ for step in args.steps.split(";"):
     if kind == "sleep":
         time.sleep(float(value))
     elif kind == "key":
+        focus_picker()
         send_key(value)
         time.sleep(0.35)
     elif kind == "text":
+        focus_picker()
         subprocess.run(["wtype", value], check=False)
         time.sleep(0.35)
     elif kind == "shot":
