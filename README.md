@@ -99,12 +99,11 @@ packaged. Details in [DESIGN.md](DESIGN.md). Logs:
 
 ## Roadmap
 
-- Public repo + licence decision, AUR submission
+- Public repo, AUR submission
 - Offer upstream: picker mode for Ryofiles / Ryostore `ryoku-other-*`
   submission (drafts in [docs/upstream/](docs/upstream/))
 - Modal/transient parenting if Umbriel cooperates
 
 ## Licence
 
-Not yet decided by the author (MIT proposed) — until a LICENSE file lands,
-all rights reserved. Don't redistribute yet.
+MIT — see [LICENSE](LICENSE).

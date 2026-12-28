@@ -45,6 +45,6 @@ work. Thanks for Ryofiles either way.
 ---
 Pre-post checklist:
 - [ ] Public repo created, link filled in, screenshots visible
-- [ ] Licence chosen (MIT proposed) so Clem can actually reuse code
+- [x] Licence chosen: MIT, so Clem can actually reuse code
 - [ ] Re-check Ryofiles issues for an existing portal/picker thread
 - [ ] Balraj reads and approves final wording

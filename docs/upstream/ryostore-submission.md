@@ -37,7 +37,7 @@ fallback and one command switches routing back.
       `ryopick` repo + store wrapper?)
 - [ ] 5 screenshots ≥1280×720, all different, in real use (have 2)
 - [ ] Store README <250 words (main README is longer; write short variant)
-- [ ] Licence chosen (MIT proposed); ryostore items carry a LICENSE
+- [x] Licence chosen: MIT (LICENSE in repo)
 - [ ] `ryostore new/test` run locally, checks green
 - [ ] Light style + second screen sanity (develop page asks; single-screen
       Dell here — note it honestly in the PR)

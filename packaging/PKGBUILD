@@ -1,15 +1,14 @@
 # Maintainer: Balraj Singh Gidda
 # RyoPick — Ryoku-style xdg-desktop-portal FileChooser backend.
 # NOTE: prepared locally (Phase 3), not yet published to the AUR.
-# Before publishing: create the GitHub repo, pick a licence (MIT proposed),
-# set license=() accordingly and add a LICENSE file upstream.
+# Before publishing: create the GitHub repo and point url=/source= at it.
 pkgname=ryopick
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Ryoku-style file picker portal backend (Quickshell UI, Python/Gio)"
 arch=('any')
 url="https://github.com/BalrajSinghGidda/ryopick"
-license=('unknown') # TODO: MIT proposed, awaiting author's decision
+license=('MIT')
 depends=('quickshell' 'python' 'python-gobject' 'xdg-desktop-portal')
 optdepends=('xdg-desktop-portal-gtk: fallback picker (ryopick;gtk routing)'
             'umbriel: float-centred window rule (see /usr/share/doc/ryopick)')
@@ -50,6 +49,7 @@ EOF
     "$pkgdir/usr/share/applications/ryopick.desktop"
 
   # docs
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/ryopick/README.md"
   install -Dm644 DESIGN.md "$pkgdir/usr/share/doc/ryopick/DESIGN.md"
   install -Dm644 umbriel-window-rule.toml \
