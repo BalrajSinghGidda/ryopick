@@ -238,9 +238,11 @@ class Portal:
                    RYOPICK_REQUEST=str(request_path),
                    RYOPICK_RESULT=str(req.result_path))
         try:
+            STATE_DIR.mkdir(parents=True, exist_ok=True)
+            picker_log = (STATE_DIR / "picker.log").open("ab")
             req.proc = subprocess.Popen(
                 ["qs", "-p", str(PICKER_DIR)],
-                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                env=env, stdout=picker_log, stderr=picker_log)
         except OSError as exc:
             log(f"failed to launch picker: {exc}")
             self.finish(req, 2, {})
