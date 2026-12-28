@@ -28,7 +28,7 @@ ShellRoot {
     property color inkDim: "#c9c2cd"
     property color inkFaint: "#908b95"
     property color accent: "#d1bafb"
-    property color onAccent: "#332253"
+    property color accentInk: "#332253"
     property color outline: "#433f48"
 
     readonly property string home: Quickshell.env("HOME") || ""
@@ -52,7 +52,7 @@ ShellRoot {
                 if (c.onSurfaceVariant) root.inkDim = c.onSurfaceVariant;
                 if (c.outline) root.inkFaint = c.outline;
                 if (c.primary) root.accent = c.primary;
-                if (c.onPrimary) root.onAccent = c.onPrimary;
+                if (c.onPrimary) root.accentInk = c.onPrimary;
                 if (c.outlineVariant) root.outline = c.outlineVariant;
             } catch (e) { console.warn("ryopick: palette parse failed", e); }
         }
@@ -329,7 +329,7 @@ ShellRoot {
                     Label {
                         anchors.centerIn: parent
                         text: "Cancel"
-                        color: root.onAccent
+                        color: root.accentInk
                         font.bold: true
                     }
                     MouseArea {
