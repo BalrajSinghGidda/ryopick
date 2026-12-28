@@ -386,7 +386,9 @@ ShellRoot {
                 root.request = JSON.parse(text());
                 root.places = root.request.places || [];
                 root.currentFolder = root.request.folder || root.home;
-                root.saveName = root.request.current_name || "";
+                root.saveName = root.request.current_name
+                    || (root.isSave && root.request.current_file
+                        ? root.baseName(root.request.current_file) : "");
                 const ch = root.request.choices || [];
                 const vals = {};
                 for (let i = 0; i < ch.length; i++) vals[ch[i][0]] = ch[i][3];

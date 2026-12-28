@@ -57,8 +57,8 @@ run "choices"            "'choices': [('readonly', 'true'), ('fmt', 'a')]" \
     --choice "readonly:Read-only:true" --choice "fmt:Format:a=Text,b=Binary:a"
 run "hidden-toggle"      "file:///tmp/ryopick-fixture/.hidden.txt" \
     "$S;key:ctrl+h;sleep:0.8;key:Down;key:Return"
-run "current-file"       "file:///tmp/ryopick-fixture/gamma.png" \
-    "$S;key:ctrl+Return" --current-file "$fix/gamma.png"
+run "current-file-save"  "file:///tmp/ryopick-fixture/existing.txt" \
+    "$S;key:Return;sleep:0.5;key:Return" --method SaveFile --current-file "$fix/existing.txt"
 run "cancel-esc"         "response=1" "$S;key:Escape"
 echo "== $pass passed, $fail failed (route=$route)"
 [ "$fail" -eq 0 ]
