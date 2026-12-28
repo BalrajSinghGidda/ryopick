@@ -222,6 +222,13 @@ ShellRoot {
                         color: root.inkDim
                         font.pixelSize: 11
                     }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: "Phase 0 — selection lands in Phase 1 · Esc cancels"
+                        color: root.inkFaint
+                        font.pixelSize: 10
+                    }
                 }
             }
 
@@ -356,12 +363,6 @@ ShellRoot {
                     }
                 }
 
-                Label {
-                    anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 2 }
-                    text: "Phase 0 — selection lands in Phase 1 · Esc cancels"
-                    color: root.inkFaint
-                    font.pixelSize: 10
-                }
             }
         }
     }
