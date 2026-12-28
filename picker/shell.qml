@@ -96,20 +96,21 @@ ShellRoot {
     }
 
     component CutPanel: Shape {
+        id: panel
         property color fill: root.pane
         property color stroke: root.outline
         property int cut: 14
         ShapePath {
-            fillColor: parent.fill
-            strokeColor: parent.stroke
+            fillColor: panel.fill
+            strokeColor: panel.stroke
             strokeWidth: 1
-            startX: parent.cut; startY: 0
-            PathLine { x: parent.width; y: 0 }
-            PathLine { x: parent.width; y: parent.height - parent.cut }
-            PathLine { x: parent.width - parent.cut; y: parent.height }
-            PathLine { x: 0; y: parent.height }
-            PathLine { x: 0; y: parent.cut }
-            PathLine { x: parent.cut; y: 0 }
+            startX: panel.cut; startY: 0
+            PathLine { x: panel.width; y: 0 }
+            PathLine { x: panel.width; y: panel.height - panel.cut }
+            PathLine { x: panel.width - panel.cut; y: panel.height }
+            PathLine { x: 0; y: panel.height }
+            PathLine { x: 0; y: panel.cut }
+            PathLine { x: panel.cut; y: 0 }
         }
     }
 

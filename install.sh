@@ -8,6 +8,7 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 mkdir -p "$data_home/xdg-desktop-portal/portals" \
          "$data_home/dbus-1/services" \
+         "$data_home/applications" \
          "$config_home/systemd/user" \
          "$HOME/.local/bin"
 
@@ -44,6 +45,16 @@ Restart=on-failure
 
 [Install]
 WantedBy=graphical-session.target
+EOF
+
+# desktop entry so the picker's app id (ryopick) registers with the portal
+cat > "$data_home/applications/ryopick.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=RyoPick
+Comment=Ryoku-style file picker portal backend
+Exec=$HOME/.local/bin/ryopick-portal
+NoDisplay=true
 EOF
 
 systemctl --user daemon-reload
