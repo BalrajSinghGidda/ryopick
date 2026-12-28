@@ -102,11 +102,8 @@ def variant_to_python(v):
 
 def parse_options(options_variant):
     opts = {}
-    it = options_variant.iterator()
-    while True:
-        item = it.next_value()
-        if item is None:
-            break
+    for i in range(options_variant.n_children()):
+        item = options_variant.get_child_value(i)
         key = item.get_child_value(0).get_string()
         opts[key] = variant_to_python(item.get_child_value(1).get_variant())
     return opts
@@ -169,9 +166,14 @@ class Portal:
             self.on_close(_path)
             invocation.return_value(None)
             return
-        handle, app_id, parent_window, title = (params.get_child_value(i).unpack()
-                                                for i in range(4))
-        options = parse_options(params.get_child_value(4))
+        try:
+            handle, app_id, parent_window, title = (params.get_child_value(i).unpack()
+                                                    for i in range(4))
+            options = parse_options(params.get_child_value(4))
+        except Exception as exc:  # never leave the frontend hanging
+            log(f"{method}: bad params: {exc!r}")
+            invocation.return_value(GLib.Variant("(ua{sv})", (2, {})))
+            return
         req = Request(method, handle, app_id, parent_window, title, options, invocation)
         log(f"{method} app_id={app_id!r} title={title!r} parent_window={parent_window!r} "
             f"options={json.dumps(options, default=str)}")

@@ -47,5 +47,8 @@ WantedBy=graphical-session.target
 EOF
 
 systemctl --user daemon-reload
+# make the session bus notice the new activation service without a re-login
+busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+  org.freedesktop.DBus ReloadConfig 2>/dev/null || true
 echo "installed: ryopick.portal, D-Bus service, systemd user unit, ~/.local/bin/ryopick-portal"
 echo "routing unchanged (GTK still default). Switch on with: $project/tools/switch.sh on"
