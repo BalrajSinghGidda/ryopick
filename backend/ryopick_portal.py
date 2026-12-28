@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""RyoPick Phase 0: xdg-desktop-portal FileChooser backend.
+"""RyoPick Phase 1: xdg-desktop-portal FileChooser backend.
 
 Implements org.freedesktop.impl.portal.FileChooser (OpenFile/SaveFile/
 SaveFiles) on the session bus as org.freedesktop.impl.portal.desktop.ryopick.
 Each request launches the Quickshell picker (../picker/shell.qml), passing a
 JSON request file and reading a JSON result file back.
 
-Phase 0 is cancel-only: the picker renders the request (title, places,
-current-folder listing) and every exit path returns response=1 (cancelled).
-Selection lands in Phase 1; the result-file protocol already carries it:
-{"response": 0, "uris": [...], "choices": [[id, value], ...]}.
+The picker does navigation/selection/save itself (FolderListModel) and
+writes the result file: {"response": 0, "uris": [...],
+"choices": [[id, value], ...]}. Exiting without a result = cancelled.
 """
 import json
 import os
@@ -209,8 +208,11 @@ class Portal:
         self.launch(self.active)
 
     def launch(self, req):
-        folder = req.options.get("current_folder") or str(Path.home())
-        if not Path(folder).is_dir():
+        current_file = req.options.get("current_file") or ""
+        folder = req.options.get("current_folder") or ""
+        if not folder and current_file:
+            folder = str(Path(current_file).parent)
+        if not folder or not Path(folder).is_dir():
             folder = str(Path.home())
         payload = {
             "mode": req.mode,
@@ -220,6 +222,8 @@ class Portal:
             "folder": folder,
             "accept_label": req.options.get("accept_label", ""),
             "current_name": req.options.get("current_name", ""),
+            "current_file": current_file,
+            "files": req.options.get("files", []),
             "multiple": bool(req.options.get("multiple", False)),
             "directory": bool(req.options.get("directory", False)),
             "modal": bool(req.options.get("modal", False)),

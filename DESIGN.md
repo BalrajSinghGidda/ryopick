@@ -95,18 +95,28 @@ What that actually buys, to be verified rather than assumed:
   So a picker that crashes mid-request yields a cancelled/failed dialog,
   not a GTK rescue. The backend therefore always replies (never hangs,
   never raises across D-Bus) and treats picker death as cancel.
-- Phase 0 is cancel-only, so routing must stay **off** for daily use until
-  Phase 1 selection works. Phase 0 verification switches it on briefly and
-  restores `FileChooser=gtk` afterwards.
+- Phase 0 was cancel-only, so routing stayed off until Phase 1 selection
+  worked; Phase 1 switched it on. Escape hatch: `tools/switch.sh off`.
 
 ## Phases
 
 - **Phase 0 (this)**: portal plumbing + styled cancel-only shell, install/
   switch scripts, end-to-end cancel verified direct and via frontend,
   routing restored to GTK.
-- **Phase 1 (MVP)**: real selection — navigate places/folders, open
-  single/multi, directory select, save-with-name + overwrite confirm,
-  keyboard nav, filter dimming, choices UI; then switch routing on and
-  test Chrome upload, GTK app open/save, Hogwarts attach.
+- **Phase 1 (MVP, done 2026-12-28)**: real selection — navigate
+  places/folders (click, Enter, Back/Up, Alt+Left, Backspace), open
+  single/multi (Ctrl/Shift-click, Space, Ctrl+A, count shown), directory
+  select, save-with-name + overwrite confirm (Replace/Back), SaveFiles,
+  keyboard nav with visible cursor, type-to-filter search pill, portal
+  filters (non-matching dimmed + unselectable, chip cycles filters),
+  accept_label, boolean/option choices, Ctrl+H hidden toggle,
+  current_folder/current_file honoured. Routing switched on
+  (`ryopick;gtk`) after the keyboard-driven test matrix
+  (`tools/test_matrix.sh`) passed direct and via the frontend.
+  Chrome/Hogwarts real-upload test is Balraj's to confirm.
+  Known limits: picker still tiles under Umbriel (no float rule applied
+  yet); `parent_window`/`modal` recorded, not enforced; overwrite check
+  sees the current listing (a hidden existing file with hidden files off
+  would not trigger the confirm); listing capped at 2000 entries.
 - **Later**: thumbnails, recents, search (the bottom pill), parent_window
   transient parenting, packaging, upstream offer to Ryofiles/Ryoku.
