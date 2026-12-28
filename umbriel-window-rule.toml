@@ -1,0 +1,10 @@
+# RyoPick picker: float centred + focused, like Ryoku's designed apps.
+# Append to ~/.config/umbriel/user.toml (back it up first), then check with
+# `umbriel config validate`. Undo: remove this block from user.toml.
+# Applied live on ryoku 2026-12-28 (Phase 2); backup user.toml.bak-ryopick.
+
+[[window_rule]]
+match.app_id = "^ryopick$"
+default_floating = true
+default_focused = true
+default_floating_size_px = { width = 1040, height = 680 }

@@ -114,9 +114,26 @@ What that actually buys, to be verified rather than assumed:
   (`ryopick;gtk`) after the keyboard-driven test matrix
   (`tools/test_matrix.sh`) passed direct and via the frontend.
   Chrome/Hogwarts real-upload test is Balraj's to confirm.
-  Known limits: picker still tiles under Umbriel (no float rule applied
-  yet); `parent_window`/`modal` recorded, not enforced; overwrite check
-  sees the current listing (a hidden existing file with hidden files off
-  would not trigger the confirm); listing capped at 2000 entries.
-- **Later**: thumbnails, recents, search (the bottom pill), parent_window
-  transient parenting, packaging, upstream offer to Ryofiles/Ryoku.
+  Known limits at Phase 1: picker tiled under Umbriel;
+  `parent_window`/`modal` recorded, not enforced; overwrite check missed
+  hidden existing files; listing capped at 2000 entries.
+- **Phase 2 (float + polish, done 2026-12-28)**: Umbriel window rule in
+  `~/.config/umbriel/user.toml` (`match.app_id = "^ryopick$"`,
+  `default_floating` + `default_focused`, 1040×680; snippet in
+  `umbriel-window-rule.toml`, backup `user.toml.bak-ryopick`, undo =
+  remove the block) — picker floats exactly centred (verified
+  `[float 1040x680+279+127]` in the 1599×863 usable area). Recent place
+  (backend parses `recently-used.xbel`, existing files, newest first,
+  Ctrl+R; OpenFile only, not directory/save), sort name/date/size
+  (header chip + Ctrl+S, dirs first, persisted), image thumbnails
+  (async, 68px source, ≤20MB, glyph fallback), last-folder + sort memory
+  in `~/.local/state/ryopick/state.json` (used only when the app gives
+  no `current_folder`/`current_file`), overwrite clash check now uses a
+  hidden-inclusive listing. Test matrix grew to 19 cases (recents,
+  last-folder, sort-date, sort-size, save-hidden-clash) and passes
+  backend + frontend; `drive_test.py` re-focuses the picker before each
+  key step (floating + focus-follows-mouse otherwise leaks keys).
+  Still open: `parent_window`/`modal` enforcement, mouse-path
+  automation, activation-failure GTK fallback unexercised.
+- **Later**: recursive search, parent_window transient parenting,
+  packaging, upstream offer to Ryofiles/Ryoku.
