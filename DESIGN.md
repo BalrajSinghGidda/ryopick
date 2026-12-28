@@ -1,0 +1,112 @@
+# RyoPick — design
+
+RyoPick is Balraj's own `xdg-desktop-portal` FileChooser backend with a
+Ryoku-style picker UI, so upload/save dialogs on ryoku stop looking like
+GNOME. Claimed 2026-12-28 after finding the "Nautilus" upload window was
+really the GTK portal (Nautilus is uninstalled; `umbriel-portals.conf`
+routed `FileChooser=gtk`) and that Ryofiles (clem612, pre-alpha, Quickshell
+QML + Go) has no portal/picker mode. Catalog check: no Ryoku app ships a
+file-chooser portal. Routes considered: own portal (chosen),
+termfilechooser+Yazi (parked fallback), upstream picker mode into Ryofiles
+(endgame if ours proves out).
+
+Picker UI stack: **Quickshell QML**, chosen by Balraj to match Ryofiles.
+Design reference: Ryofiles' updated look (screenshot 2026-12-28) —
+near-black surfaces, chamfered/angular panels, lavender accent, slim left
+icon rail, folder cards, bottom search pill, Geologica. Palette comes live
+from matugen (`~/.cache/ryoku/colors.json`, primary = accent); pink is a
+manual option only, never hardcoded.
+
+## Architecture
+
+```
+app ── org.freedesktop.portal.FileChooser (frontend, xdg-desktop-portal)
+        │  routes via portals.conf: FileChooser=ryopick;gtk
+        ▼
+backend/ryopick_portal.py   Python + Gio, session bus name
+        │                   org.freedesktop.impl.portal.desktop.ryopick
+        │  writes request.json, launches `qs -p picker/`, polls result.json
+        ▼
+picker/shell.qml            Quickshell FloatingWindow (normal, focusable)
+```
+
+- Backend registers `/org/freedesktop/portal/desktop` implementing
+  `org.freedesktop.impl.portal.FileChooser`, and exports
+  `org.freedesktop.impl.portal.Request` (`Close`) at each request's handle
+  path. `Close` on the active request terminates the picker and replies
+  response=2; on a queued request it drops it with response=2.
+- Requests are served one at a time, FIFO queue — a second dialog waits
+  rather than stacking windows.
+- Backend↔picker protocol is two JSON files in `$XDG_RUNTIME_DIR/ryopick-*/`
+  (`RYOPICK_REQUEST`, `RYOPICK_RESULT` env vars). Request carries mode,
+  title, app_id, parent_window, folder, accept_label, current_name,
+  multiple/directory/modal flags, filters, current_filter, choices, places,
+  and the folder listing (dirs first, hidden excluded, capped at 300).
+  Result is `{"response": 0|1|2, "uris": [...], "choices": [[id, value]]}`.
+  Picker exiting without a result file (window close) = cancelled (1).
+- Logging: stderr (journal via the systemd unit) + `~/.local/state/ryopick/portal.log`.
+- `parent_window` is received and logged but not yet used for transient-for
+  parenting (Wayland xdg-foreign handle); Phase 1+ may wire it if Umbriel
+  cooperates. `modal` likewise is recorded, not enforced — the picker is a
+  normal floating window.
+
+## Portal interface
+
+Methods (all `oss s a{sv} -> u a{sv}`): `OpenFile`, `SaveFile`, `SaveFiles`
+with handle, app_id, parent_window, title, options. Options handled:
+`multiple`, `directory`, `filters` (`a(sa(us))`), `current_filter`,
+`current_folder`/`current_file`/`files` (`ay`/`aay` paths), `current_name`,
+`choices` (`a(ssa(ss)s)`), `modal`, `accept_label`. Results: `uris` (`as`),
+`choices` (`a(ss)`), `current_filter`. Response codes: 0 success,
+1 user cancelled, 2 ended another way (Close, launch failure).
+
+## Install (user-local, no sudo)
+
+`./install.sh` writes:
+- `~/.local/share/xdg-desktop-portal/portals/ryopick.portal`
+  (`DBusName=org.freedesktop.impl.portal.desktop.ryopick`,
+  `Interfaces=org.freedesktop.impl.portal.FileChooser;`, `UseIn=umbriel;`)
+- `~/.local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.ryopick.service`
+  (D-Bus activation, `SystemdService=ryopick-portal.service`)
+- `~/.config/systemd/user/ryopick-portal.service`
+- `~/.local/bin/ryopick-portal` launcher
+
+Install does **not** change routing. `./uninstall.sh` removes all of it and
+forces routing back to GTK.
+
+## Switching routing on/off
+
+```sh
+~/Projects/ryopick/tools/switch.sh on    # FileChooser=ryopick;gtk + restart portal
+~/Projects/ryopick/tools/switch.sh off   # FileChooser=gtk + restart portal
+```
+
+### Fallback story — honest limits
+
+`ryopick;gtk` means the frontend *prefers* RyoPick and lists GTK second.
+What that actually buys, to be verified rather than assumed:
+
+- If the RyoPick backend **cannot be activated at all** (missing/broken
+  service), the frontend is expected to fall through to GTK. Phase 0 tests
+  the happy path and cancel propagation; activation-failure fallback is
+  listed as untested until deliberately exercised.
+- If the backend **answers** — even with response=2 (launch failure, Close)
+  — that answer is final; the frontend does not then open the GTK picker.
+  So a picker that crashes mid-request yields a cancelled/failed dialog,
+  not a GTK rescue. The backend therefore always replies (never hangs,
+  never raises across D-Bus) and treats picker death as cancel.
+- Phase 0 is cancel-only, so routing must stay **off** for daily use until
+  Phase 1 selection works. Phase 0 verification switches it on briefly and
+  restores `FileChooser=gtk` afterwards.
+
+## Phases
+
+- **Phase 0 (this)**: portal plumbing + styled cancel-only shell, install/
+  switch scripts, end-to-end cancel verified direct and via frontend,
+  routing restored to GTK.
+- **Phase 1 (MVP)**: real selection — navigate places/folders, open
+  single/multi, directory select, save-with-name + overwrite confirm,
+  keyboard nav, filter dimming, choices UI; then switch routing on and
+  test Chrome upload, GTK app open/save, Hogwarts attach.
+- **Later**: thumbnails, recents, search (the bottom pill), parent_window
+  transient parenting, packaging, upstream offer to Ryofiles/Ryoku.
