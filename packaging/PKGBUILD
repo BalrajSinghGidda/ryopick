@@ -1,0 +1,57 @@
+# Maintainer: Balraj Singh Gidda
+# RyoPick — Ryoku-style xdg-desktop-portal FileChooser backend.
+# NOTE: prepared locally (Phase 3), not yet published to the AUR.
+# Before publishing: create the GitHub repo, pick a licence (MIT proposed),
+# set license=() accordingly and add a LICENSE file upstream.
+pkgname=ryopick
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Ryoku-style file picker portal backend (Quickshell UI, Python/Gio)"
+arch=('any')
+url="https://github.com/BalrajSinghGidda/ryopick"
+license=('unknown') # TODO: MIT proposed, awaiting author's decision
+depends=('quickshell' 'python' 'python-gobject' 'xdg-desktop-portal')
+optdepends=('xdg-desktop-portal-gtk: fallback picker (ryopick;gtk routing)'
+            'umbriel: float-centred window rule (see /usr/share/doc/ryopick)')
+makedepends=('git')
+install=ryopick.install
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+package() {
+  cd "$srcdir/$pkgname"
+
+  # backend + picker, layout preserved so the backend finds ../picker
+  # relative to itself in both system and user-local installs
+  install -Dm644 backend/ryopick_portal.py \
+    "$pkgdir/usr/share/ryopick/backend/ryopick_portal.py"
+  install -Dm644 picker/shell.qml \
+    "$pkgdir/usr/share/ryopick/picker/shell.qml"
+  install -Dm755 tools/switch.sh \
+    "$pkgdir/usr/share/ryopick/tools/switch.sh"
+
+  # launcher
+  install -dm755 "$pkgdir/usr/bin"
+  cat > "$pkgdir/usr/bin/ryopick-portal" <<'EOF'
+#!/usr/bin/env bash
+exec python3 /usr/share/ryopick/backend/ryopick_portal.py "$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/ryopick-portal"
+  ln -s /usr/share/ryopick/tools/switch.sh "$pkgdir/usr/bin/ryopick-switch"
+
+  # portal registration + activation
+  install -Dm644 data/ryopick.portal \
+    "$pkgdir/usr/share/xdg-desktop-portal/portals/ryopick.portal"
+  install -Dm644 data/org.freedesktop.impl.portal.desktop.ryopick.service \
+    "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.ryopick.service"
+  install -Dm644 data/ryopick-portal.service \
+    "$pkgdir/usr/lib/systemd/user/ryopick-portal.service"
+  install -Dm644 data/ryopick.desktop \
+    "$pkgdir/usr/share/applications/ryopick.desktop"
+
+  # docs
+  install -Dm644 README.md "$pkgdir/usr/share/doc/ryopick/README.md"
+  install -Dm644 DESIGN.md "$pkgdir/usr/share/doc/ryopick/DESIGN.md"
+  install -Dm644 umbriel-window-rule.toml \
+    "$pkgdir/usr/share/doc/ryopick/umbriel-window-rule.toml"
+}

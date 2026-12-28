@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=RyoPick
+Comment=Ryoku-style file picker portal backend
+Exec=/usr/bin/ryopick-portal
+NoDisplay=true

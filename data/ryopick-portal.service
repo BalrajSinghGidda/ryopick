@@ -1,0 +1,12 @@
+[Unit]
+Description=RyoPick file-chooser portal backend
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.ryopick
+ExecStart=/usr/bin/ryopick-portal
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

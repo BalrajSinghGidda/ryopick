@@ -1,0 +1,19 @@
+pkgbase = ryopick
+	pkgdesc = Ryoku-style file picker portal backend (Quickshell UI, Python/Gio)
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/BalrajSinghGidda/ryopick
+	install = ryopick.install
+	arch = any
+	license = unknown
+	makedepends = git
+	depends = quickshell
+	depends = python
+	depends = python-gobject
+	depends = xdg-desktop-portal
+	optdepends = xdg-desktop-portal-gtk: fallback picker (ryopick;gtk routing)
+	optdepends = umbriel: float-centred window rule (see /usr/share/doc/ryopick)
+	source = git+https://github.com/BalrajSinghGidda/ryopick.git
+	sha256sums = SKIP
+
+pkgname = ryopick

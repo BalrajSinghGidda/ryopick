@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.ryopick
+Exec=/usr/bin/ryopick-portal
+SystemdService=ryopick-portal.service

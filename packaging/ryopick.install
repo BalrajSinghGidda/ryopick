@@ -1,0 +1,16 @@
+post_install() {
+  cat <<'EOF'
+RyoPick is installed but NOT routing yet — your current picker is untouched.
+To make RyoPick your file picker (GTK stays as listed fallback):
+  ryopick-switch on
+Escape hatch, back to GTK instantly:
+  ryopick-switch off
+For the float-centred window on Umbriel, append the rule in
+/usr/share/doc/ryopick/umbriel-window-rule.toml to
+~/.config/umbriel/user.toml (back it up first).
+EOF
+}
+
+post_upgrade() {
+  post_install
+}

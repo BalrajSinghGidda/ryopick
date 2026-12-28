@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RyoPick Phase 2: xdg-desktop-portal FileChooser backend.
+"""RyoPick: xdg-desktop-portal FileChooser backend.
 
 Implements org.freedesktop.impl.portal.FileChooser (OpenFile/SaveFile/
 SaveFiles) on the session bus as org.freedesktop.impl.portal.desktop.ryopick.
@@ -29,7 +29,7 @@ from gi.repository import Gio, GLib  # noqa: E402
 BUS_NAME = "org.freedesktop.impl.portal.desktop.ryopick"
 OBJECT_PATH = "/org/freedesktop/portal/desktop"
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-PICKER_DIR = PROJECT_DIR / "picker"
+PICKER_DIR = Path(os.environ.get("RYOPICK_PICKER_DIR", PROJECT_DIR / "picker"))
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "ryopick"
 LOG_FILE = STATE_DIR / "portal.log"
 STATE_FILE = STATE_DIR / "state.json"
