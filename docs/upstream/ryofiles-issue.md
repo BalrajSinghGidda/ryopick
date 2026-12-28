@@ -13,7 +13,7 @@ Ryofiles has no portal backend or select-and-return mode. I checked the
 Ryoku catalog first and nothing ships a file-chooser portal, so I built a
 small proof of concept to see if it could feel right:
 
-**RyoPick** (repo link TBD) — a Python/Gio backend implementing
+**RyoPick** (https://github.com/BalrajSinghGidda/ryopick) — a Python/Gio backend implementing
 `org.freedesktop.impl.portal.FileChooser` (OpenFile/SaveFile/SaveFiles,
 filters, choices, multi/directory, save + overwrite confirm), with a
 Quickshell QML picker styled after Ryofiles' current look, matugen palette,
@@ -44,7 +44,7 @@ work. Thanks for Ryofiles either way.
 
 ---
 Pre-post checklist:
-- [ ] Public repo created, link filled in, screenshots visible
+- [x] Public repo created, link filled in, screenshots visible
 - [x] Licence chosen: MIT, so Clem can actually reuse code
 - [ ] Re-check Ryofiles issues for an existing portal/picker thread
 - [ ] Balraj reads and approves final wording

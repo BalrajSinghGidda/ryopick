@@ -14,8 +14,8 @@ Picker UI stack: **Quickshell QML**, chosen by Balraj to match Ryofiles.
 Design reference: Ryofiles' updated look (screenshot 2026-12-28) —
 near-black surfaces, chamfered/angular panels, lavender accent, slim left
 icon rail, folder cards, bottom search pill, Geologica. Palette comes live
-from matugen (`~/.cache/ryoku/colors.json`, primary = accent); pink is a
-manual option only, never hardcoded.
+from matugen (`~/.cache/ryoku/colors.json`, primary = accent);
+no hardcoded accent colour.
 
 ## Architecture
 
@@ -41,7 +41,8 @@ picker/shell.qml            Quickshell FloatingWindow (normal, focusable)
   (`RYOPICK_REQUEST`, `RYOPICK_RESULT` env vars). Request carries mode,
   title, app_id, parent_window, folder, accept_label, current_name,
   multiple/directory/modal flags, filters, current_filter, choices, places,
-  and the folder listing (dirs first, hidden excluded, capped at 300).
+  recents and remembered sort. The picker lists the folder itself via
+  FolderListModel (dirs first, hidden excluded, capped at 2000).
   Result is `{"response": 0|1|2, "uris": [...], "choices": [[id, value]]}`.
   Picker exiting without a result file (window close) = cancelled (1).
 - Logging: stderr (journal via the systemd unit) + `~/.local/state/ryopick/portal.log`.
@@ -70,6 +71,8 @@ with handle, app_id, parent_window, title, options. Options handled:
   (D-Bus activation, `SystemdService=ryopick-portal.service`)
 - `~/.config/systemd/user/ryopick-portal.service`
 - `~/.local/bin/ryopick-portal` launcher
+- `~/.local/share/applications/ryopick.desktop` (NoDisplay; registers the
+  `ryopick` app id the Umbriel float rule matches)
 
 Install does **not** change routing. `./uninstall.sh` removes all of it and
 forces routing back to GTK.
@@ -100,7 +103,7 @@ What that actually buys, to be verified rather than assumed:
 
 ## Phases
 
-- **Phase 0 (this)**: portal plumbing + styled cancel-only shell, install/
+- **Phase 0 (done 2026-12-28)**: portal plumbing + styled cancel-only shell, install/
   switch scripts, end-to-end cancel verified direct and via frontend,
   routing restored to GTK.
 - **Phase 1 (MVP, done 2026-12-28)**: real selection — navigate
@@ -113,7 +116,8 @@ What that actually buys, to be verified rather than assumed:
   current_folder/current_file honoured. Routing switched on
   (`ryopick;gtk`) after the keyboard-driven test matrix
   (`tools/test_matrix.sh`) passed direct and via the frontend.
-  Chrome/Hogwarts real-upload test is Balraj's to confirm.
+  Balraj's real upload test passed the same night (EPUB picked through
+  RyoPick into chat, intact).
   Known limits at Phase 1: picker tiled under Umbriel;
   `parent_window`/`modal` recorded, not enforced; overwrite check missed
   hidden existing files; listing capped at 2000 entries.
@@ -135,13 +139,14 @@ What that actually buys, to be verified rather than assumed:
   key step (floating + focus-follows-mouse otherwise leaks keys).
   Still open: `parent_window`/`modal` enforcement, mouse-path
   automation, activation-failure GTK fallback unexercised.
-- **Later**: recursive search, parent_window transient parenting,
-  packaging, upstream offer to Ryofiles/Ryoku.
+- **Later**: recursive search, parent_window transient parenting.
 
-## Phase 3 — packaging + upstream offer (prepared, not published)
+## Phase 3 — packaging + upstream offer (done 2026-12-28)
 
-Done 2026-12-28, after Balraj's real upload test through the floating
-picker passed. Nothing published: no GitHub repo, no AUR, no upstream post.
+Done after Balraj's real upload test through the floating picker passed.
+Repo published the same night at
+[github.com/BalrajSinghGidda/ryopick](https://github.com/BalrajSinghGidda/ryopick)
+(MIT); AUR and upstream posts still pending his go-ahead.
 
 - `packaging/PKGBUILD` (+ `ryopick.install`, `.SRCINFO`): `ryopick 0.1.0`,
   arch `any`, depends quickshell/python/python-gobject/xdg-desktop-portal,
@@ -155,15 +160,13 @@ picker passed. Nothing published: no GitHub repo, no AUR, no upstream post.
   itself (`../picker`), with `RYOPICK_PICKER_DIR` override, so both layouts
   run the same code.
 - Name check: no `ryopick` in pacman sync repos or AUR search (2026-12-28).
-- Licence: no precedent in Ryonotes/Ryopages (no LICENSE files found).
-  MIT proposed, **not** added — Balraj's decision; PKGBUILD says
-  `license=('unknown')` with a TODO until then. AUR/repo publication is
-  blocked on this.
+- Licence: MIT, chosen by Balraj 2026-12-28 (`LICENSE` in repo,
+  PKGBUILD `license=('MIT')`).
 - README rewritten for public (why/features/install/limitations/roadmap),
   screenshots committed under `docs/screenshots/`.
 - Upstream drafts in `docs/upstream/`: Ryofiles issue (picker-mode offer)
   and Ryostore `ryoku-other-ryopick` submission notes (route checked
   read-only on ryoku.dev/develop + Ryoku-dev/ryostore). Both carry
   pre-post checklists; neither is posted.
-- Next steps needing Balraj's go-ahead: licence pick, GitHub repo + push,
-  post Ryofiles issue, AUR submission, Ryostore submission.
+- Next steps needing Balraj's go-ahead: post Ryofiles issue, AUR
+  submission, Ryostore submission.

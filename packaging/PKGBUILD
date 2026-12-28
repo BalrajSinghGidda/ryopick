@@ -1,7 +1,6 @@
 # Maintainer: Balraj Singh Gidda
 # RyoPick — Ryoku-style xdg-desktop-portal FileChooser backend.
 # NOTE: prepared locally (Phase 3), not yet published to the AUR.
-# Before publishing: create the GitHub repo and point url=/source= at it.
 pkgname=ryopick
 pkgver=0.1.0
 pkgrel=1

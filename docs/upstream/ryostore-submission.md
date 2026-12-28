@@ -33,8 +33,9 @@ fallback and one command switches routing back.
 
 ## Gaps before submitting
 
-- [ ] Public repo named `ryoku-other-ryopick` (or rename decision: keep
-      `ryopick` repo + store wrapper?)
+- [ ] Store naming: public repo is `BalrajSinghGidda/ryopick` (decided
+      2026-12-28); still to settle whether Ryostore needs a
+      `ryoku-other-ryopick` repo/wrapper or can point at `ryopick`
 - [ ] 5 screenshots ≥1280×720, all different, in real use (have 2)
 - [ ] Store README <250 words (main README is longer; write short variant)
 - [x] Licence chosen: MIT (LICENSE in repo)

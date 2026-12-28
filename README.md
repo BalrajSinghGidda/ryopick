@@ -27,8 +27,8 @@ icon rail, bottom search pill), palette read live from matugen.
   `current_filter` (non-matching files dimmed, filter chip cycles),
   `current_folder` / `current_file` / `current_name`, `choices`,
   `accept_label`
-- Places sidebar (Recent, Home, Downloads, Documents, Pictures, Projects),
-  Recent from `recently-used.xbel` (Ctrl+R)
+- Places sidebar (Home, Downloads, Documents, Pictures, Projects, plus
+  Recent from `recently-used.xbel` on open-file requests, Ctrl+R)
 - Sort by name / date / size (chip or Ctrl+S, dirs first, remembered),
   image thumbnails, last-folder memory
 - Keyboard-first: arrows, Enter, Esc, Backspace up, Alt+Left back,
@@ -41,10 +41,16 @@ icon rail, bottom search pill), palette read live from matugen.
 
 ## Install
 
+Requirements: Quickshell (`qs`), Python 3 with PyGObject,
+`xdg-desktop-portal`, and `xdg-desktop-portal-gtk` for the fallback.
+Built for Ryoku/Umbriel: the portal file declares `UseIn=umbriel` and
+`tools/switch.sh` edits `umbriel-portals.conf`, so other compositors
+need those two adjusted. Geologica is used if installed.
+
 ### User-local (no sudo)
 
 ```sh
-git clone <this repo> && cd ryopick
+git clone https://github.com/BalrajSinghGidda/ryopick.git && cd ryopick
 ./install.sh            # installs backend, portal file, user unit
 tools/switch.sh on      # route FileChooser to ryopick;gtk
 ```
@@ -57,8 +63,14 @@ restores GTK routing.
 ### Arch package
 
 `packaging/PKGBUILD` builds a system package (`/usr/share/ryopick`,
-`/usr/bin/ryopick-portal`, `ryopick-switch` helper). Prepared but not yet
-published to the AUR. After installing the package, run `ryopick-switch on`.
+`/usr/bin/ryopick-portal`, `ryopick-switch` helper):
+
+```sh
+cd packaging && makepkg -si
+ryopick-switch on
+```
+
+Prepared but not yet published to the AUR.
 
 ### Float-centred on Umbriel
 
@@ -82,7 +94,9 @@ picker/shell.qml            Quickshell FloatingWindow
 Backend and picker resolve each other relative to their own location
 (`RYOPICK_PICKER_DIR` overrides), so the same tree works user-local and
 packaged. Details in [DESIGN.md](DESIGN.md). Logs:
-`~/.local/state/ryopick/portal.log`, `journalctl --user -u ryopick-portal`.
+`~/.local/state/ryopick/portal.log` (picker stderr in `picker.log`
+beside it), `journalctl --user -u ryopick-portal`. Sort + last-folder
+state lives in `~/.local/state/ryopick/state.json`.
 
 ## Honest limitations
 
@@ -99,7 +113,7 @@ packaged. Details in [DESIGN.md](DESIGN.md). Logs:
 
 ## Roadmap
 
-- Public repo, AUR submission
+- AUR submission
 - Offer upstream: picker mode for Ryofiles / Ryostore `ryoku-other-*`
   submission (drafts in [docs/upstream/](docs/upstream/))
 - Modal/transient parenting if Umbriel cooperates
